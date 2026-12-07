@@ -9,6 +9,8 @@ from config import APP_NAME, APP_VERSION
 from database import (
     bulk_create_patients,
     create_patient,
+    delete_all_patients,
+    delete_assignment_dataset,
     delete_patient,
     get_ai_analyses_for_patient,
     get_all_patients,
@@ -962,13 +964,13 @@ elif page == "Add Patient":
                     )
                     if email_match:
                         st.error(
-                            f"This email address (`{patient_data['email']}`) already exists in the registry "
+                            f"Already have this data: email address `{patient_data['email']}` is already registered "
                             f"(Record ID {email_match['id']} — {email_match['full_name']}). "
                             "Duplicate emails can cause patient notification mix-ups and fragmented records."
                         )
                     elif name_match:
                         st.error(
-                            f"A patient with the name `{patient_data['full_name']}` already exists in the registry "
+                            f"Already have this data: a patient named `{patient_data['full_name']}` is already registered "
                             f"(Record ID {name_match['id']} — {name_match['email']}). "
                             "Duplicate names can cause clinical record confusion and skewed analytics."
                         )
@@ -1308,6 +1310,28 @@ elif page == "Patient Records":
                             st.success(f"Patient record ID {patient['id']} deleted successfully.")
                             st.rerun()
 
+            render_html("<div style='height: 14px;'></div>")
+            with st.expander("Danger Zone — Delete All Patient Data", expanded=False):
+                st.error(
+                    f"This will permanently delete **all {len(patients)} patient record(s)** "
+                    "(Manual, Bulk Import, and Assignment Import) and their AI analysis history from SQLite."
+                )
+                confirm_delete_all_data = st.checkbox(
+                    "I confirm that I want to permanently delete ALL patient records from SQLite.",
+                    key="confirm_delete_all_patients_box",
+                )
+                if st.button(
+                    "Delete All Data",
+                    icon=":material/delete_forever:",
+                    type="primary",
+                    disabled=not confirm_delete_all_data,
+                    key="btn_delete_all_patients",
+                ):
+                    deleted_total = delete_all_patients()
+                    st.session_state["registry_page"] = 1
+                    st.success(f"Deleted all {deleted_total} patient record(s) from SQLite.")
+                    st.rerun()
+
     # ==================== 2. DATA QUALITY ====================
     elif subview == "Data Quality":
         total_n = len(patients)
@@ -1526,6 +1550,26 @@ elif page == "Patient Records":
                 import_assignment_records(prepared, replace_existing=True)
                 refresh_all_quality()
                 st.success("Assignment dataset reset and re-imported cleanly.")
+                st.rerun()
+
+            render_html("<div style='height: 12px;'></div>")
+            st.markdown("---")
+            st.markdown("### Delete Entire Assignment Dataset")
+            st.warning("This will permanently delete all records with Source = `Assignment Import` from SQLite (Manual and Bulk Import records will not be affected).")
+            confirm_delete_all_assign = st.checkbox(
+                "I confirm permanently deleting all Assignment Import records from SQLite.",
+                key="confirm_assign_delete_all",
+            )
+            if st.button(
+                "Delete Entire Assignment Dataset",
+                icon=":material/delete_sweep:",
+                type="primary",
+                disabled=not confirm_delete_all_assign,
+                key="btn_delete_entire_assignment",
+            ):
+                deleted_count = delete_assignment_dataset()
+                refresh_all_quality()
+                st.success(f"Deleted {deleted_count} Assignment Import record(s) from SQLite.")
                 st.rerun()
 
 

@@ -195,6 +195,10 @@ def update_patient_validation(patient_id, status, errors_text):
 
 def delete_patient(patient_id):
     with get_connection() as conn:
+        conn.execute("""
+            DELETE FROM ai_analyses
+            WHERE patient_id = ?
+        """, (patient_id,))
         cursor = conn.execute("""
             DELETE FROM patients
             WHERE id = ?
@@ -267,10 +271,25 @@ def has_assignment_dataset():
 
 def delete_assignment_dataset():
     with get_connection() as conn:
+        conn.execute("""
+            DELETE FROM ai_analyses
+            WHERE patient_id IN (
+                SELECT id FROM patients
+                WHERE record_source = 'Assignment Import'
+            )
+        """)
         cursor = conn.execute("""
             DELETE FROM patients
             WHERE record_source = 'Assignment Import'
         """)
+        return cursor.rowcount
+
+
+def delete_all_patients():
+    """Delete all patient records and AI analysis history from SQLite."""
+    with get_connection() as conn:
+        conn.execute("DELETE FROM ai_analyses")
+        cursor = conn.execute("DELETE FROM patients")
         return cursor.rowcount
 
 
